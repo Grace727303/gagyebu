@@ -54,7 +54,7 @@ function fresh(){
       incomes:['급여','용돈','부수입','환급','기타']}});
 }
 const SHOPS=['쿠팡','네이버쇼핑'];
-function upgrade(d){const s=d.set;s.shops??=[...SHOPS];s.shopCat??={'쿠팡':'식자재','네이버쇼핑':'식자재'};s.shopPay??={};return d}
+function upgrade(d){const s=d.set;s.foodCats??=['식자재','생필품'];s.gone??={cats:[],incomes:[]};s.shops??=[...SHOPS];s.shopCat??={'쿠팡':'식자재','네이버쇼핑':'식자재'};s.shopPay??={};return d}
 const find=(list,id)=>D[list].find(x=>x.id===id);
 const nameOf=(list,id)=>find(list,id)?.name??'(삭제됨)';
 const payName=p=>!p?'':nameOf(p[0]==='c'?'cards':'accounts',p.slice(2));
@@ -128,13 +128,14 @@ function lines(m){
 }
 const income=m=>sum(D.tx.filter(t=>t.type==='income'&&t.date.startsWith(m)),t=>t.amount);
 const spent=m=>sum(lines(m),x=>x.amt);
-const isFood=x=>x.cat==='식자재'||x.cat==='생필품';
+const isFood=x=>D.set.foodCats.includes(x.cat);
 const liveSubs=()=>D.subs.filter(s=>!s.canceled).sort((a,b)=>a.next.localeCompare(b.next));
 const monthly=s=>s.cycle==='y'?s.amount/12:s.amount;
 
 /* ---------- 화면 부품 ---------- */
 const opt=(v,label,sel)=>`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(label)}</option>`;
 const payOpts=sel=>`<optgroup label="카드">${D.cards.map(c=>opt('c:'+c.id,c.name+(c.type==='check'?' (체크)':''),sel)).join('')}</optgroup><optgroup label="통장·현금">${D.accounts.map(a=>opt('a:'+a.id,a.name,sel)).join('')}</optgroup>`;
+const catOpts=(list,sel)=>[...new Set([...list,sel].filter(Boolean))].map(c=>opt(c,c,sel)).join('');
 const acctOpts=sel=>D.accounts.map(a=>opt(a.id,a.name,sel)).join('');
 const field=(label,name,attrs='',val='')=>`<label>${label}<input name="${name}" value="${esc(val)}" ${attrs}></label>`;
 const money=(label,name,val='')=>field(label,name,'inputmode="numeric" data-money autocomplete="off"',val===''?'':Number(val).toLocaleString('ko-KR'));
@@ -171,24 +172,24 @@ function entry(){
   let h=e?'<h2>내역 수정</h2>':`<div class="chips">${[['expense','지출'],['income','수입'],['transfer','이체·충전'],['loan','대출 상환']].map(([v,l])=>`<button type="button" data-a="type" data-id="${v}" class="${v===type?'on':''}">${l}</button>`).join('')}</div>`;
   h+=`<form data-f="${type}" class="card" autocomplete="off">`;
   if(type==='expense'){
-    const pay=e?.pay||view.pay||D.set.lastPay||'a:a-cash',cat=e?.cat||view.cat||'식비';
+    const pay=e?.pay||view.pay||D.set.lastPay||'a:a-cash',cat=e?.cat||view.cat||D.set.cats[0];
     if(!e)h+=`${D.quick.length?'<div class="sub">자주 쓰는 지출</div><div class="chips">'+D.quick.map(q=>btn('quick',esc(q.label),q.id)).join('')+'</div>':''}`;
     h+=`<div class="sub">구매처</div><div class="chips">${[...new Set([...D.set.shops,e?.shop||view.shop].filter(Boolean))].map(s=>`<button type="button" data-a="shop" data-id="${esc(s)}" class="${(e?e.shop:view.shop)===s?'on':''}">${esc(s)}</button>`).join('')}<button type="button" class="sm" data-a="newshop">+ 구매처</button></div>
     <input type="hidden" name="shop" value="${esc(e?e.shop:view.shop||'')}">
     ${money('금액','amount',e?e.amount:view.amount??'')}
-    ${select('분류','cat',D.set.cats.map(c=>opt(c,c,cat)).join(''))}<button type="button" class="sm" data-a="newcat">+ 분류 추가</button>
+    ${select('분류','cat',catOpts(D.set.cats,cat))}<button type="button" class="sm" data-a="newcat">+ 분류 추가</button>
     ${select('결제수단','pay',payOpts(pay))}
     <details ${e?.splits||e?.months>1||view.months?'open':''}><summary>더 입력 (날짜·메모·나누기·할부)</summary>
     ${field('날짜','date','type="date" required',e?.date||today())}
     ${field('메모','memo','maxlength="100"',e?.memo||view.memo||'')}
     ${money('나누기: 위 금액 중 이만큼은','splitAmt',e?.splits?e.splits[1].amount:'')}
-    ${select('나눈 금액의 분류','splitCat',D.set.cats.map(c=>opt(c,c,e?.splits?e.splits[1].cat:'생필품')).join(''))}
+    ${select('나눈 금액의 분류','splitCat',catOpts(D.set.cats,e?.splits?e.splits[1].cat:'생필품'))}
     <div class="sub" id="rest"></div>
     ${field('할부 개월 수 (신용카드만, 일시불은 1)','months','type="number" min="1" max="60" inputmode="numeric"',e?.months||1)}
     ${e?'':'<label><input type="checkbox" name="quick"> 자주 쓰는 지출로 저장</label>'}
     </details>`;
   }else if(type==='income'){
-    h+=money('금액','amount',e?e.amount:'')+select('분류','cat',D.set.incomes.map(c=>opt(c,c,e?.cat)).join(''))+select('받은 곳','acct',acctOpts(e?e.pay.slice(2):'a-bank'))+field('날짜','date','type="date" required',e?.date||today())+field('메모','memo','maxlength="100"',e?.memo||'');
+    h+=money('금액','amount',e?e.amount:'')+select('분류','cat',catOpts(D.set.incomes,e?.cat))+select('받은 곳','acct',acctOpts(e?e.pay.slice(2):'a-bank'))+field('날짜','date','type="date" required',e?.date||today())+field('메모','memo','maxlength="100"',e?.memo||'');
   }else if(type==='transfer'){
     h+='<div class="sub">통장 이동, 적금, 쿠페이머니·네이버페이 충전은 지출로 세지 않습니다.</div>'+money('금액','amount',e?e.amount:'')+select('보내는 곳','from',acctOpts(e?e.from:'a-bank'))+select('받는 곳','to',acctOpts(e?e.to:'a-save'))+field('날짜','date','type="date" required',e?.date||today())+field('메모','memo','maxlength="100"',e?.memo||'');
   }else{
@@ -339,7 +340,7 @@ function reportPage(){
   <h3>통장 잔액 (월말 기준)</h3>${table(['통장','잔액'],D.accounts.map(a=>[who(a)+esc(a.name),won(balance(a,end))]),total('합계',won(sum(D.accounts,a=>balance(a,end))),1))}
   <h3>카드 · 할부</h3>${table(['카드',mm+' 사용','미결제 (부채)','이 중 할부'],byOwner(D.cards).flatMap(g=>g.l).map(c=>{const d=c.type==='credit'?dues(c.id,end):[];return[who(c)+esc(c.name)+(c.type==='check'?' (체크)':''),won(sum(usage(c,inM),signed)),won(sum(d,x=>x.amt)),won(sum(d.filter(x=>x.n>1),x=>x.amt))]}))}
   <h3>자산 · 부채 · 자본 (월말 기준)</h3>${table(['구분','항목','금액'],[...w.assets.map(x=>['자산',esc(x.name),won(x.v)]),...w.debts.map(x=>['부채',esc(x.name),won(x.v)])],`<tr class="total"><td colspan="2">자산 합계</td><td>${won(w.A)}</td></tr><tr class="total"><td colspan="2">부채 합계</td><td>${won(w.L)}</td></tr><tr class="total"><td colspan="2">자본 (자산 - 부채)</td><td>${won(w.E)}</td></tr>`)}`;
-  if(view.full)body+='<h3>수입 상세</h3>'+detail(incomeLines(inM),'수입')+'<h3>지출 상세</h3>'+detail(L,'지출');
+  if(view.full)body+='<h3>수입 상세</h3>'+detail(incomeLines(inM),'수입',false,true)+'<h3>지출 상세</h3>'+detail(L,'지출',false,true);
   return`<form class="card noprint" data-f="rmonth">${field('월 선택','rmonth','type="month" required',m)}<label><input type="checkbox" name="full" ${view.full?'checked':''}> 상세 내역도 넣기</label><button class="pri">보기</button></form>${printBox()}${report(`${m.slice(0,4)}년 ${mm} 가계부`,`작성일 ${today()}`,body)}`;
 }
 
@@ -375,7 +376,7 @@ function assets(){
   <div class="card"><h2>월별 순자산 (자산 - 부채)</h2>${trend()}</div>
   <form class="card" data-f="manual"><h2>월말 잔액 (한 달에 한 번)</h2><div class="sub">통장·카드·대출은 자동 계산됩니다. 여기에는 보증금, 주식, 보험 해약환급금처럼 따로 있는 것만 적어 주세요. 지난달 값이 미리 채워져 있습니다.</div>
   ${field('기준 월','month','type="month" required',month())}
-  ${[...items,{},{}].map((it,i)=>`<div class="item">${field('이름','n'+i,'',it.name||'')}${money('금액','v'+i,it.amount??'')}${select('구분','k'+i,opt('asset','자산',it.kind)+opt('debt','부채',it.kind))}</div>`).join('')}
+  ${[...items,{},{}].map((it,i)=>`<div class="item">${field('이름','n'+i,'',it.name||'')}${money('금액','v'+i,it.amount??'')}${select('구분','k'+i,opt('asset','자산',it.kind)+opt('debt','부채',it.kind))}${it.name?btn('delmanual','이 항목 삭제',String(i),'sm danger'):''}</div>`).join('')}
   <input type="hidden" name="count" value="${items.length+2}"><button class="pri">저장</button></form>`;
 }
 
@@ -390,14 +391,47 @@ function more(){
   +sec('card','카드',D.cards.map(c=>`<div class="item">${row(who(c)+esc(c.name)+`<div class="sub">${c.type==='credit'?`신용 · 마감 ${c.closeDay===31?'말일':c.closeDay+'일'} · 결제 ${c.payDay}일 · 이번 달 사용 ${won(sum(usage(c,d=>d.startsWith(month())),signed))}`:'체크 · '+esc(nameOf('accounts',c.account))}</div>`,'')}<div class="chips">${btn('cardedit','수정',c.id)}${btn('delcard','삭제',c.id,'sm danger')}</div></div>`).join('')
    +cardForm()
    +(D.cards.some(c=>c.type==='credit')?`<form data-f="oldinst" class="item"><b>기존 할부 등록</b>${select('카드','card',D.cards.filter(c=>c.type==='credit').map(c=>opt(c.id,c.name)).join(''))}${field('이름','memo','required')}${money('처음 총액','amount')}${field('전체 개월 수','months','type="number" min="2" max="60" required')}${field('이미 낸 회차','paid','type="number" min="0" required')}${field('다음 결제일','next','type="date" required')}<button class="pri">할부 등록</button></form>`:'')
-   +`<form data-f="shoppay" class="item"><b>구매처별 평소 카드와 분류</b>${D.set.shops.map((n,i)=>`<div class="item"><div class="row"><b>${esc(n)}</b>${btn('delshop','삭제',n,'sm danger')}</div>${select('평소 결제수단','s'+i,opt('','마지막에 쓴 것')+payOpts(D.set.shopPay[n]))}${select('평소 분류','c'+i,opt('','바꾸지 않음')+D.set.cats.map(c=>opt(c,c,D.set.shopCat[n])).join(''))}</div>`).join('')}${field('새 구매처 이름 (선택)','newshop','maxlength="20"')}<button class="sm">저장</button></form>`)
+   +`<form data-f="shoppay" class="item"><b>구매처별 평소 카드와 분류</b>${D.set.shops.map(n=>`<div class="item"><b>${esc(n)}</b><div class="chips">${btn('shopup','▲ 위로',n)}${btn('shopdown','▼ 아래로',n)}${btn('shopname','이름 수정',n)}${btn('delshop','삭제',n,'sm danger')}</div>${select('평소 결제수단','s:'+n,opt('','마지막에 쓴 것')+payOpts(D.set.shopPay[n]))}${select('평소 분류','c:'+n,opt('','바꾸지 않음')+D.set.cats.map(c=>opt(c,c,D.set.shopCat[n])).join(''))}</div>`).join('')}${field('새 구매처 이름 (선택)','newshop','maxlength="20"')}<button class="sm">저장</button></form>`)
   +sec('sub','구독료 · 고정지출',D.subs.map(s=>`<div class="item">${row(esc(s.name)+`<div class="sub">${s.kind==='sub'?'구독':'고정지출'} · ${s.cycle==='y'?'매년':'매월'} · ${s.canceled?'해지':'다음 '+s.next} · ${esc(payName(s.pay))}</div>`,won(s.amount))}<div class="chips">${btn('subedit','수정',s.id)}${btn('subcancel',s.canceled?'다시 사용':'해지 표시',s.id)}${btn('delsub','삭제',s.id,'sm danger')}</div></div>`).join('')
    +`<form data-f="sub" class="item"><b>${e?'수정':'새로 등록'}</b><input type="hidden" name="id" value="${e?.id||''}">${select('구분','kind',opt('sub','구독료',e?.kind)+opt('fixed','고정지출(통신비·보험료·월세)',e?.kind))}${field('이름','name','required',e?.name||'')}${money('금액','amount',e?.amount??'')}${select('주기','cycle',opt('m','매월',e?.cycle)+opt('y','매년',e?.cycle))}${field('다음 결제일','next','type="date" required',e?.next||today())}${select('결제수단','pay',payOpts(e?.pay||'a:a-bank'))}${select('분류','cat',D.set.cats.map(c=>opt(c,c,e?.cat||'문화')).join(''))}${field('무료체험 종료일 (있으면)','trialEnd','type="date"',e?.trialEnd||'')}<button class="pri">저장</button></form>`)
   +sec('loan','대출',D.loans.map(l=>row(tag('부채')+' '+esc(l.name),won(loanBal(l)))+`<div class="chips">${btn('loanedit','수정',l.id)}${btn('delloan','삭제',l.id,'sm danger')}</div>`).join('')+loanForm())
-  +sec('set','예산 · 분류',`<form data-f="settings">${money('월 전체 예산','budget',D.set.budget||'')}${money('장보기 예산 (식자재+생필품)','food',D.set.food||'')}${field('지출 분류 (쉼표로 구분)','cats','required',D.set.cats.join(', '))}${field('수입 분류','incomes','required',D.set.incomes.join(', '))}<button class="pri">저장</button></form><form data-f="addcat" class="item">${select('추가할 곳','kind',opt('cats','지출 분류')+opt('incomes','수입 분류'))}${field('새 분류 이름','name','required maxlength="20"')}<button class="sm">분류 추가</button></form>${D.quick.length?'<b>자주 쓰는 지출 삭제</b><div class="chips">'+D.quick.map(q=>btn('delquick',esc(q.label)+' ✕',q.id)).join('')+'</div>':''}`)
+  +sec('set','예산 · 분류',setBody())
   +sec('stat','장보기 · 분류별 통계',stats())
   +sec('pw','비밀번호',`<div class="sub">비밀번호를 잊으면 복구할 수 없습니다. 바꾸기 전에 만든 백업은 예전 비밀번호로 열립니다.</div><form data-f="pw">${field('새 비밀번호 (6자 이상)','p1','type="password" minlength="6" required autocomplete="new-password"')}${field('새 비밀번호 확인','p2','type="password" required autocomplete="new-password"')}<button class="pri">바꾸기</button></form>`)
-  +btn('lock','지금 잠그기','','pri')+'<p class="sub">앱 버전 3</p>';
+  +btn('lock','지금 잠그기','','pri')+'<p class="sub">앱 버전 4</p>';
+}
+function catList(kind,title){
+  const l=D.set[kind];
+  return`<h3>${title}</h3>${l.map((n,i)=>`<div class="item"><b>${i+1}. ${esc(n)}</b><div class="chips">${btn('catup','▲ 위로',kind+'|'+n)}${btn('catdown','▼ 아래로',kind+'|'+n)}${btn('catname','수정',kind+'|'+n)}${btn('catdel','삭제',kind+'|'+n,'sm danger')}</div></div>`).join('')}`;
+}
+function quickList(){
+  if(!D.quick.length)return'';
+  const e=view.quickEdit?find('quick',view.quickEdit):null;
+  return'<h3>자주 쓰는 지출</h3>'+D.quick.map(q=>`<div class="item">${esc(q.label)}<div class="chips">${btn('quickedit','수정',q.id)}${btn('delquick','삭제',q.id,'sm danger')}</div></div>`).join('')
+   +(e?`<form data-f="quickfix" class="item"><b>수정</b><input type="hidden" name="id" value="${e.id}">${field('이름','name','required maxlength="40"',e.label.replace(/ [\d,-]+원$/,''))}${money('금액','amount',e.amount)}${select('분류','cat',catOpts(D.set.cats,e.cat))}${select('결제수단','pay',payOpts(e.pay))}<button class="pri">수정 저장</button>${btn('canceledit','취소','set','pri')}</form>`:'');
+}
+function setBody(){
+  return`<form data-f="settings">${money('월 전체 예산','budget',D.set.budget||'')}${money('장보기 예산','food',D.set.food||'')}<button class="pri">예산 저장</button></form>
+  <div class="sub">맨 위에 있는 지출 분류가 입력 화면에서 처음 선택됩니다.</div>${catList('cats','지출 분류')}${catList('incomes','수입 분류')}
+  <form data-f="addcat" class="item">${select('추가할 곳','kind',opt('cats','지출 분류')+opt('incomes','수입 분류'))}${field('새 분류 이름','name','required maxlength="20"')}<button class="sm">분류 추가</button></form>${quickList()}`;
+}
+/* 분류·구매처 이름이 바뀌면 지난 내역도 함께 바꿉니다 */
+function renameCat(kind,from,to){
+  const swap=o=>o===from?to:o;
+  if(kind==='incomes'){for(const t of D.tx.filter(t=>t.type==='income'&&t.cat===from))put('tx',{...t,cat:to});return}
+  for(const t of D.tx.filter(t=>t.type!=='income'&&(t.cat===from||t.splits?.some(x=>x.cat===from))))
+    put('tx',{...t,cat:swap(t.cat),...(t.splits?{splits:t.splits.map(x=>({...x,cat:swap(x.cat)}))}:{})});
+  for(const list of['subs','quick'])for(const x of D[list].filter(x=>x.cat===from))put(list,{...x,cat:to});
+  for(const k in D.set.shopCat)D.set.shopCat[k]=swap(D.set.shopCat[k]);
+}
+const usedCat=(kind,n)=>kind==='incomes'?D.tx.filter(t=>t.type==='income'&&t.cat===n).length
+  :D.tx.filter(t=>t.type!=='income'&&(t.cat===n||t.splits?.some(x=>x.cat===n))).length+D.subs.filter(x=>x.cat===n).length+D.quick.filter(x=>x.cat===n).length;
+const cleanName=v=>String(v??'').trim().replace(/,/g,' ').slice(0,20);
+const keepName=(kind,n)=>{D.set.gone[kind]=D.set.gone[kind].filter(x=>x!==n)};
+function move(list,n,step){
+  const i=list.indexOf(n),j=i+step;
+  if(i<0||j<0||j>=list.length)return false;
+  [list[i],list[j]]=[list[j],list[i]];D.set.m=Date.now();
 }
 function stats(){
   const m=month(),a=lines(m),b=lines(prevM(m));
@@ -407,12 +441,14 @@ function stats(){
 }
 
 const openings=id=>D.tx.filter(t=>t.type==='opening'&&t.card===id);
+const nextPayDate=day=>{const[y,m]=today().split('-').map(Number),d=dayIn(y,m-1,day);return d>=today()?d:dayIn(y,m,day)};
+const dateField=v=>field('일시불 미결제액의 결제 예정일','unpaidDate','type="date"',v);
 function unpaidField(e){
-  if(!e)return money('지금 남아 있는 일시불 미결제액','unpaid');
+  if(!e)return money('지금 남아 있는 일시불 미결제액','unpaid')+dateField('')+'<div class="sub">비워 두면 결제일 기준 가장 가까운 날로 잡힙니다.</div>';
   const all=openings(e.id),open=all.filter(t=>!paidTx(t.id));
   if(all.length&&!open.length)return'<div class="sub">등록한 일시불 미결제액은 결제 처리가 끝났습니다.</div>';
   if(open.length>1)return'<div class="sub">일시불 미결제액은 내역 → 카드 현황에서 하나씩 고쳐 주세요.</div>';
-  return money('지금 남아 있는 일시불 미결제액','unpaid',open[0]?.amount??'')+'<div class="sub">신용카드만 해당합니다. 지우면(빈칸) 미결제 기록이 삭제됩니다.</div>';
+  return money('지금 남아 있는 일시불 미결제액','unpaid',open[0]?.amount??'')+dateField(open[0]?addM(open[0].first,0,open[0].payDay):nextPayDate(e.payDay||14))+'<div class="sub">신용카드만 해당합니다. 지우면(빈칸) 미결제 기록이 삭제됩니다.</div>';
 }
 function cardForm(){
   const e=view.cardEdit?find('cards',view.cardEdit):null;
@@ -450,8 +486,9 @@ function merge(cur,inc){
     for(const x of[...cur[k],...inc[k]]){const o=map.get(x.id);if(!o||(x.m||0)>(o.m||0))map.set(x.id,x)}
     out[k]=[...map.values()].filter(x=>!gone.has(x.id));
   }
-  const newer=(inc.set.m||0)>(cur.set.m||0)?inc.set:cur.set;
-  out.set={...newer,lastBackup:cur.set.lastBackup,cats:[...new Set([...cur.set.cats,...inc.set.cats])],incomes:[...new Set([...cur.set.incomes,...inc.set.incomes])]};
+  const[newer,older]=(inc.set.m||0)>(cur.set.m||0)?[inc.set,cur.set]:[cur.set,inc.set];
+  const both=k=>[...new Set([...newer[k],...older[k].filter(x=>!newer.gone[k].includes(x))])];
+  out.set={...newer,lastBackup:cur.set.lastBackup,cats:both('cats'),incomes:both('incomes')};
   out.created=cur.created<inc.created?cur.created:inc.created;
   return out;
 }
@@ -516,7 +553,7 @@ const forms={
   },
   period(f){Object.assign(view,f)},
   rmonth(f){view.rmonth=f.rmonth;view.full=f.full},
-  addcat(f){const n=f.name.trim().replace(/,/g,' ');if(!n)throw Error('이름을 적어 주세요.');if(D.set[f.kind].includes(n))throw Error('이미 있는 분류입니다.');D.set[f.kind].push(n);D.set.m=Date.now();toast('분류를 추가했습니다.')},
+  addcat(f){const n=f.name.trim().replace(/,/g,' ');if(!n)throw Error('이름을 적어 주세요.');if(D.set[f.kind].includes(n))throw Error('이미 있는 분류입니다.');D.set[f.kind].push(n);keepName(f.kind,n);D.set.m=Date.now();toast('분류를 추가했습니다.')},
   acct(f){
     const a=f.id?find('accounts',f.id):{id:uid()};
     put('accounts',{...a,name:f.name.trim(),owner:f.owner,opening:num(f.opening)});
@@ -538,13 +575,13 @@ const forms={
         const o=openings(c.id).find(t=>!paidTx(t.id)),v=num(f.unpaid);
         if(v<0)throw Error('미결제액을 확인해 주세요.');
         if(o&&!v)del('tx',o.id);
-        else if(o&&v!==o.amount)put('tx',{...o,amount:v,first:firstPay(addM(o.date,-1),c),payDay:c.payDay});
-        else if(!o&&v)put('tx',{id:uid(),type:'opening',amount:v,date:today(),card:c.id,first:firstPay(addM(today(),-1),c),payDay:c.payDay,months:1});
+        else if(o&&v){const d=f.unpaidDate||addM(o.first,0,o.payDay);put('tx',{...o,amount:v,first:d,payDay:+d.slice(8)})}
+        else if(!o&&v){const d=f.unpaidDate||nextPayDate(c.payDay);put('tx',{id:uid(),type:'opening',amount:v,date:today(),card:c.id,first:d,payDay:+d.slice(8),months:1})}
       }
       put('cards',c);delete view.cardEdit;toast('카드를 수정했습니다.');return;
     }
     put('cards',c);const u=num(f.unpaid);
-    if(u>0&&c.type==='credit')put('tx',{id:uid(),type:'opening',amount:u,date:today(),card:c.id,first:firstPay(addM(today(),-1),c),payDay:c.payDay,months:1});
+    if(u>0&&c.type==='credit'){const d=f.unpaidDate||nextPayDate(c.payDay);put('tx',{id:uid(),type:'opening',amount:u,date:today(),card:c.id,first:d,payDay:+d.slice(8),months:1})}
     toast('카드를 등록했습니다.');
   },
   oldinst(f){
@@ -555,7 +592,7 @@ const forms={
     toast('할부를 등록했습니다.');
   },
   shoppay(f){
-    D.set.shops.forEach((n,i)=>{D.set.shopPay[n]=f['s'+i];D.set.shopCat[n]=f['c'+i]});
+    D.set.shops.forEach(n=>{D.set.shopPay[n]=f['s:'+n];D.set.shopCat[n]=f['c:'+n]});
     const n=f.newshop.trim();if(n&&!D.set.shops.includes(n))D.set.shops.push(n);
     D.set.m=Date.now();toast('저장했습니다.');
   },
@@ -565,10 +602,10 @@ const forms={
     delete view.subEdit;toast('저장했습니다.');
   },
   loanadd(f){const old=f.id?find('loans',f.id):{id:uid()};put('loans',{...old,name:f.name.trim(),opening:need(num(f.opening))});delete view.loanEdit},
-  settings(f){
-    const split=s=>[...new Set(s.split(',').map(x=>x.trim()).filter(Boolean))];
-    const cats=split(f.cats),incomes=split(f.incomes);if(!cats.length||!incomes.length)throw Error('분류를 하나 이상 적어 주세요.');
-    Object.assign(D.set,{budget:num(f.budget),food:num(f.food),cats,incomes,m:Date.now()});toast('저장했습니다.');
+  settings(f){Object.assign(D.set,{budget:num(f.budget),food:num(f.food),m:Date.now()});toast('저장했습니다.')},
+  quickfix(f){
+    const q=find('quick',f.id),amount=need(num(f.amount));
+    put('quick',{...q,label:f.name.trim()+' '+won(amount),amount,cat:f.cat,pay:f.pay});delete view.quickEdit;toast('수정했습니다.');
   },
   manual(f){
     const items=[];for(let i=0;i<+f.count;i++)if(f['n'+i].trim())items.push({name:f['n'+i].trim(),amount:num(f['v'+i]),kind:f['k'+i]});
@@ -608,6 +645,49 @@ const actions={
   loanedit(id){view={sec:'loan',loanEdit:id}},
   canceledit(id){view={sec:id}},
   delshop(id){if(!confirm(id+' 구매처 버튼을 삭제할까요? 기록한 내역은 남습니다.'))return false;D.set.shops=D.set.shops.filter(x=>x!==id);delete D.set.shopPay[id];delete D.set.shopCat[id];D.set.m=Date.now()},
+  catup(id){const[k,n]=id.split('|');return move(D.set[k],n,-1)},
+  catdown(id){const[k,n]=id.split('|');return move(D.set[k],n,1)},
+  catname(id){
+    const[k,n]=id.split('|'),v=prompt('새 분류 이름\n(지난 내역도 새 이름으로 바뀝니다)',n);if(v===null)return false;
+    const to=cleanName(v);if(!to||to===n)return false;
+    if(D.set[k].includes(to)){alert('이미 있는 분류입니다.');return false}
+    renameCat(k,n,to);D.set[k][D.set[k].indexOf(n)]=to;
+    D.set.gone[k].push(n);keepName(k,to);
+    if(k==='cats')D.set.foodCats=D.set.foodCats.map(x=>x===n?to:x);
+    D.set.m=Date.now();toast('바꿨습니다.');
+  },
+  catdel(id){
+    const[k,n]=id.split('|'),rest=D.set[k].filter(x=>x!==n);
+    if(!rest.length){alert('분류는 하나 이상 있어야 합니다.');return false}
+    const used=usedCat(k,n);
+    if(used){
+      const to=prompt(`'${n}' 분류를 쓴 기록이 ${used}건 있습니다.\n옮길 분류 이름을 적고 확인을 누르면 옮긴 뒤 삭제합니다.\n(${rest.join(', ')})`,rest.includes('기타')?'기타':rest[0]);
+      if(to===null)return false;
+      if(!rest.includes(to.trim())){alert('목록에 있는 분류 이름을 적어 주세요.');return false}
+      renameCat(k,n,to.trim());
+    }else if(!confirm(`'${n}' 분류를 삭제할까요?`))return false;
+    else if(k==='cats')for(const s in D.set.shopCat)if(D.set.shopCat[s]===n)D.set.shopCat[s]='';
+    D.set[k]=rest;D.set.gone[k].push(n);
+    if(k==='cats')D.set.foodCats=D.set.foodCats.filter(x=>x!==n);
+    D.set.m=Date.now();toast('삭제했습니다.');
+  },
+  shopup(id){return move(D.set.shops,id,-1)},
+  shopdown(id){return move(D.set.shops,id,1)},
+  shopname(id){
+    const v=prompt('새 구매처 이름\n(지난 내역도 새 이름으로 바뀝니다)',id);if(v===null)return false;
+    const to=cleanName(v);if(!to||to===id)return false;
+    if(D.set.shops.includes(to)){alert('이미 있는 구매처입니다.');return false}
+    D.set.shops[D.set.shops.indexOf(id)]=to;
+    for(const list of['tx','quick'])for(const x of D[list].filter(x=>x.shop===id))put(list,{...x,shop:to});
+    for(const key of['shopPay','shopCat']){D.set[key][to]=D.set[key][id];delete D.set[key][id]}
+    D.set.m=Date.now();toast('바꿨습니다.');
+  },
+  quickedit(id){view={sec:'set',quickEdit:id}},
+  delmanual(i){
+    const man=manualAt(month());if(!man||!man.items[+i])return false;
+    if(!confirm(`'${man.items[+i].name}' 항목을 삭제할까요?`))return false;
+    const m=month();put('manual',{id:'man-'+m,month:m,items:man.items.filter((_,n)=>n!==+i)});D.deleted=D.deleted.filter(x=>x!=='man-'+m);
+  },
   quick(id){const q=find('quick',id);view={amount:q.amount,cat:q.cat,pay:q.pay,shop:q.shop,memo:q.memo}},
   refund(id){
     const t=find('tx',id),left=t.amount-sum(D.tx.filter(x=>x.ref===id),x=>x.amount);
@@ -641,7 +721,7 @@ const actions={
   subedit(id){view={sec:'sub',subEdit:id}},
   subcancel(id){const s=find('subs',id);s.canceled=!s.canceled;put('subs',s)},
   delsub(id){if(!confirm('삭제할까요? 이미 기록한 지출은 남습니다.'))return false;del('subs',id)},
-  delquick(id){del('quick',id)},
+  delquick(id){if(!confirm('자주 쓰는 지출에서 삭제할까요? 기록한 내역은 남습니다.'))return false;del('quick',id)},
   delcard(id){if(D.tx.some(t=>t.card===id||t.pay==='c:'+id)||D.subs.some(s=>s.pay==='c:'+id)){alert('이 카드를 쓴 내역이나 구독이 있어 삭제할 수 없습니다.');return false}if(!confirm('카드를 삭제할까요?'))return false;del('cards',id)},
   delacct(id){if(D.accounts.length<2){alert('통장은 하나 이상 있어야 합니다.');return false}if(D.tx.some(t=>[t.from,t.to,t.acct].includes(id)||t.pay==='a:'+id)||D.cards.some(c=>c.account===id)||D.subs.some(s=>s.pay==='a:'+id)){alert('사용 중인 통장은 삭제할 수 없습니다.');return false}if(!confirm('통장을 삭제할까요?'))return false;del('accounts',id)},
   delloan(id){if(D.tx.some(t=>t.loan===id)){alert('상환 내역이 있어 삭제할 수 없습니다.');return false}if(!confirm('대출을 삭제할까요?'))return false;del('loans',id)},
@@ -697,7 +777,7 @@ document.addEventListener('click',async ev=>{
   if(a==='newcat'||a==='newshop'){
     const form=b.closest('form'),n=(prompt(a==='newcat'?'새 지출 분류 이름':'새 구매처 이름')||'').trim().replace(/,/g,' ').slice(0,20);if(!n)return;
     const list=a==='newcat'?D.set.cats:D.set.shops;
-    if(!list.includes(n)){list.push(n);D.set.m=Date.now();save();
+    if(!list.includes(n)){list.push(n);if(a==='newcat')keepName('cats',n);D.set.m=Date.now();save();
       if(a==='newcat')for(const k of['cat','splitCat'])form.elements[k].add(new Option(n,n));
       else{const x=document.createElement('button');x.type='button';x.dataset.a='shop';x.dataset.id=n;x.textContent=n;b.before(x)}}
     if(a==='newcat')form.elements.cat.value=n;
@@ -707,7 +787,7 @@ document.addEventListener('click',async ev=>{
   try{
     const sec=b.closest('[data-sec]')?.dataset.sec;
     const r=await actions[a](id);
-    if(r!==false){if(sec&&a!=='tab')view.sec=sec;if(D&&!['tab','cancel','type','quick','edit','subedit','mode','go','quickrange','cardedit','loanedit','canceledit'].includes(a))await save();keepRender(null,['cardedit','loanedit','canceledit','subedit','tab'].includes(a))}
+    if(r!==false){if(sec&&a!=='tab')view.sec=sec;if(D&&!['tab','cancel','type','quick','edit','subedit','mode','go','quickrange','cardedit','loanedit','quickedit','canceledit'].includes(a))await save();keepRender(null,['cardedit','loanedit','quickedit','canceledit','subedit','tab'].includes(a))}
   }catch(e){alert(e.message)}finally{busy=false}
 });
 document.addEventListener('input',ev=>{
