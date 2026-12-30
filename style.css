@@ -1,0 +1,33 @@
+*{box-sizing:border-box}
+html{font-size:18px}
+@media(min-width:900px){html{font-size:20px}}
+body{margin:0;background:#eef5f4;color:#17302d;font-family:'Malgun Gothic','맑은 고딕',system-ui,sans-serif;line-height:1.5}
+#app{max-width:34rem;margin:0 auto;padding:0 .8rem 6rem}
+header{display:flex;justify-content:space-between;align-items:center;padding:.8rem 0}
+h1{font-size:1.3rem;margin:0}h2{font-size:1.05rem;margin:0 0 .5rem}
+.card{background:#fff;border-radius:16px;padding:1rem;margin-bottom:.8rem;box-shadow:0 1px 3px #0001}
+.big{font-size:2rem;font-weight:700}
+.row{display:flex;justify-content:space-between;gap:.6rem;align-items:center;padding:.35rem 0}
+.item{border-top:1px solid #e3eeec;padding:.6rem 0}
+.sub{font-size:.85rem;color:#566f6b}
+.num{font-weight:700;white-space:nowrap}
+.plus{color:#0b6b3a}.minus{color:#b3362b}
+button,input,select{font:inherit;min-height:2.8rem;border-radius:12px;border:1px solid #a9c5c1;background:#fff;color:inherit;padding:.4rem .8rem}
+input,select{width:100%}
+input[type=checkbox]{width:1.4rem;min-height:1.4rem;vertical-align:middle}
+label{display:block;margin:.6rem 0 .2rem;font-weight:700}
+button{cursor:pointer}
+button.pri{background:#0f6e66;border-color:#0f6e66;color:#fff;font-weight:700;width:100%;margin-top:.8rem}
+button.on{background:#0f6e66;color:#fff}
+button.sm{min-height:2.3rem;font-size:.85rem;padding:.2rem .7rem}
+button.danger{color:#b3362b;border-color:#e0aaa4}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #cfe0dd;display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav button{white-space:nowrap;padding:0;flex:1;max-width:7rem;border:0;border-radius:0;min-height:3.6rem}
+.bar{height:.8rem;background:#e3eeec;border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:#0f6e66}
+.bar i.over{background:#b3362b}.bar i.debt{background:#d4793a}
+.warn{background:#fff4e0;border:1px solid #e8c37e}
+details summary{cursor:pointer;font-weight:700;min-height:2.2rem}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:5rem;background:#17302d;color:#fff;border-radius:12px;padding:.6rem 1rem;display:none;z-index:9;width:max-content;max-width:92vw}
+svg{width:100%;height:auto}
