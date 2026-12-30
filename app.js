@@ -391,18 +391,18 @@ function more(){
   +sec('card','카드',D.cards.map(c=>`<div class="item">${row(who(c)+esc(c.name)+`<div class="sub">${c.type==='credit'?`신용 · 마감 ${c.closeDay===31?'말일':c.closeDay+'일'} · 결제 ${c.payDay}일 · 이번 달 사용 ${won(sum(usage(c,d=>d.startsWith(month())),signed))}`:'체크 · '+esc(nameOf('accounts',c.account))}</div>`,'')}<div class="chips">${btn('cardedit','수정',c.id)}${btn('delcard','삭제',c.id,'sm danger')}</div></div>`).join('')
    +cardForm()
    +(D.cards.some(c=>c.type==='credit')?`<form data-f="oldinst" class="item"><b>기존 할부 등록</b>${select('카드','card',D.cards.filter(c=>c.type==='credit').map(c=>opt(c.id,c.name)).join(''))}${field('이름','memo','required')}${money('처음 총액','amount')}${field('전체 개월 수','months','type="number" min="2" max="60" required')}${field('이미 낸 회차','paid','type="number" min="0" required')}${field('다음 결제일','next','type="date" required')}<button class="pri">할부 등록</button></form>`:'')
-   +`<form data-f="shoppay" class="item"><b>구매처별 평소 카드와 분류</b>${D.set.shops.map(n=>`<div class="item"><b>${esc(n)}</b><div class="chips">${btn('shopup','▲ 위로',n)}${btn('shopdown','▼ 아래로',n)}${btn('shopname','이름 수정',n)}${btn('delshop','삭제',n,'sm danger')}</div>${select('평소 결제수단','s:'+n,opt('','마지막에 쓴 것')+payOpts(D.set.shopPay[n]))}${select('평소 분류','c:'+n,opt('','바꾸지 않음')+D.set.cats.map(c=>opt(c,c,D.set.shopCat[n])).join(''))}</div>`).join('')}${field('새 구매처 이름 (선택)','newshop','maxlength="20"')}<button class="sm">저장</button></form>`)
+   +`<form data-f="shoppay" class="item"><b>구매처별 평소 카드와 분류</b><div>${D.set.shops.map(n=>`<div class="item" data-n="${esc(n)}"><div class="dh"><button type="button" class="handle" data-drag="shops" aria-label="끌어서 옮기기">≡</button><b>${esc(n)}</b></div><div class="chips">${btn('shopup','▲ 위로',n)}${btn('shopdown','▼ 아래로',n)}${btn('shopname','이름 수정',n)}${btn('delshop','삭제',n,'sm danger')}</div>${select('평소 결제수단','s:'+n,opt('','마지막에 쓴 것')+payOpts(D.set.shopPay[n]))}${select('평소 분류','c:'+n,opt('','바꾸지 않음')+D.set.cats.map(c=>opt(c,c,D.set.shopCat[n])).join(''))}</div>`).join('')}</div>${field('새 구매처 이름 (선택)','newshop','maxlength="20"')}<button class="sm">저장</button></form>`)
   +sec('sub','구독료 · 고정지출',D.subs.map(s=>`<div class="item">${row(esc(s.name)+`<div class="sub">${s.kind==='sub'?'구독':'고정지출'} · ${s.cycle==='y'?'매년':'매월'} · ${s.canceled?'해지':'다음 '+s.next} · ${esc(payName(s.pay))}</div>`,won(s.amount))}<div class="chips">${btn('subedit','수정',s.id)}${btn('subcancel',s.canceled?'다시 사용':'해지 표시',s.id)}${btn('delsub','삭제',s.id,'sm danger')}</div></div>`).join('')
    +`<form data-f="sub" class="item"><b>${e?'수정':'새로 등록'}</b><input type="hidden" name="id" value="${e?.id||''}">${select('구분','kind',opt('sub','구독료',e?.kind)+opt('fixed','고정지출(통신비·보험료·월세)',e?.kind))}${field('이름','name','required',e?.name||'')}${money('금액','amount',e?.amount??'')}${select('주기','cycle',opt('m','매월',e?.cycle)+opt('y','매년',e?.cycle))}${field('다음 결제일','next','type="date" required',e?.next||today())}${select('결제수단','pay',payOpts(e?.pay||'a:a-bank'))}${select('분류','cat',D.set.cats.map(c=>opt(c,c,e?.cat||'문화')).join(''))}${field('무료체험 종료일 (있으면)','trialEnd','type="date"',e?.trialEnd||'')}<button class="pri">저장</button></form>`)
   +sec('loan','대출',D.loans.map(l=>row(tag('부채')+' '+esc(l.name),won(loanBal(l)))+`<div class="chips">${btn('loanedit','수정',l.id)}${btn('delloan','삭제',l.id,'sm danger')}</div>`).join('')+loanForm())
   +sec('set','예산 · 분류',setBody())
   +sec('stat','장보기 · 분류별 통계',stats())
   +sec('pw','비밀번호',`<div class="sub">비밀번호를 잊으면 복구할 수 없습니다. 바꾸기 전에 만든 백업은 예전 비밀번호로 열립니다.</div><form data-f="pw">${field('새 비밀번호 (6자 이상)','p1','type="password" minlength="6" required autocomplete="new-password"')}${field('새 비밀번호 확인','p2','type="password" required autocomplete="new-password"')}<button class="pri">바꾸기</button></form>`)
-  +btn('lock','지금 잠그기','','pri')+'<p class="sub">앱 버전 4</p>';
+  +btn('lock','지금 잠그기','','pri')+'<p class="sub">앱 버전 5</p>';
 }
 function catList(kind,title){
   const l=D.set[kind];
-  return`<h3>${title}</h3>${l.map((n,i)=>`<div class="item"><b>${i+1}. ${esc(n)}</b><div class="chips">${btn('catup','▲ 위로',kind+'|'+n)}${btn('catdown','▼ 아래로',kind+'|'+n)}${btn('catname','수정',kind+'|'+n)}${btn('catdel','삭제',kind+'|'+n,'sm danger')}</div></div>`).join('')}`;
+  return`<h3>${title}</h3><div>${l.map((n,i)=>`<div class="item" data-n="${esc(n)}"><div class="dh"><button type="button" class="handle" data-drag="${kind}" aria-label="끌어서 옮기기">≡</button><b><span class="no">${i+1}. </span>${esc(n)}</b></div><div class="chips">${btn('catup','▲ 위로',kind+'|'+n)}${btn('catdown','▼ 아래로',kind+'|'+n)}${btn('catname','수정',kind+'|'+n)}${btn('catdel','삭제',kind+'|'+n,'sm danger')}</div></div>`).join('')}</div>`;
 }
 function quickList(){
   if(!D.quick.length)return'';
@@ -796,6 +796,35 @@ document.addEventListener('input',ev=>{
   if(i.dataset.live){view[i.dataset.live]=i.value;$('#rows').innerHTML=listRows()}
   if(i.name==='splitAmt'||i.name==='amount'){const f=i.form,s=f?.elements.splitAmt,r=$('#rest');if(s&&r)r.textContent=num(s.value)?'남은 '+won(num(f.elements.amount.value)-num(s.value))+'은 위의 분류로 저장됩니다.':''}
 });
+/* ≡ 손잡이를 끌어서 분류·구매처 순서 바꾸기 */
+let drag=null;
+document.addEventListener('pointerdown',ev=>{
+  const h=ev.target.closest('[data-drag]');if(!h||drag||busy||ev.button)return;
+  ev.preventDefault();
+  const item=h.closest('.item'),list=item.parentElement;
+  drag={h,item,list,kind:h.dataset.drag,id:ev.pointerId,y:ev.clientY,before:[...list.children].map(x=>x.dataset.n).join('\n')};
+  h.setPointerCapture(ev.pointerId);item.classList.add('dragging');
+  drag.timer=setInterval(()=>{const edge=90,d=drag.y<edge?-12:drag.y>innerHeight-edge?12:0;if(d){scrollBy(0,d);place()}},30);
+});
+function place(){
+  const{item,list,y}=drag;
+  const next=[...list.children].find(x=>{if(x===item)return false;const r=x.getBoundingClientRect();return y<r.top+r.height/2})||null;
+  if(next!==item.nextElementSibling)list.insertBefore(item,next);
+}
+document.addEventListener('pointermove',ev=>{if(drag&&ev.pointerId===drag.id){drag.y=ev.clientY;last=Date.now();place()}});
+async function drop(ev){
+  if(!drag||ev.pointerId!==drag.id)return;
+  const{item,list,kind,before,timer}=drag;drag=null;clearInterval(timer);item.classList.remove('dragging');
+  const names=[...list.children].map(x=>x.dataset.n);
+  if(!D||!item.isConnected||names.join('\n')===before)return;
+  view.sec=list.closest('[data-sec]')?.dataset.sec;
+  if(ev.type==='pointercancel'){keepRender();return}
+  busy=true;
+  try{D.set[kind]=names;D.set.m=Date.now();await save();keepRender()}catch(e){alert(e.message)}finally{busy=false}
+}
+document.addEventListener('pointerup',drop);
+document.addEventListener('pointercancel',drop);
+
 /* 10분 동안 쓰지 않으면 잠금 */
 const check=()=>{if(D&&Date.now()-last>IDLE)lock()};
 for(const e of['pointerdown','keydown','input','scroll'])document.addEventListener(e,()=>{check();last=Date.now()},{capture:true,passive:true});
